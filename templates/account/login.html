@@ -1,0 +1,14 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block card %}
+<form method="post" action="{% url 'account_login' %}" class="grid gap-4" novalidate>
+  {% csrf_token %}
+  {{ redirect_field }}
+  {% include "forms/non_field_errors.html" %}
+  {% include "forms/field.html" with field=form.login %}
+  {% include "forms/field.html" with field=form.password %}
+  <c-button type="submit" class="w-full">Sign in</c-button>
+</form>
+<a href="{% url 'account_reset_password' %}" class="text-center text-sm text-primary hover:underline">Forgot your password?</a>
+{% endblock %}

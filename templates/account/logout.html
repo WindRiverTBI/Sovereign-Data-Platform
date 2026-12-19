@@ -1,0 +1,11 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Sign out{% endblock %}
+{% block heading %}Sign out{% endblock %}
+{% block card %}
+<p class="text-sm text-muted-foreground">Are you sure you want to sign out?</p>
+<form method="post" action="{% url 'account_logout' %}" class="grid gap-4">
+  {% csrf_token %}
+  {{ redirect_field }}
+  <c-button type="submit" class="w-full">Sign out</c-button>
+</form>
+{% endblock %}

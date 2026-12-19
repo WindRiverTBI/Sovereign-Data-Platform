@@ -16,7 +16,7 @@
         {% if user.is_staff %}
           <a href="{% url 'admin:index' %}"><c-button variant="ghost" size="sm"><c-icon name="settings" /> Admin</c-button></a>
         {% endif %}
-        <form method="post" action="{% url 'logout' %}">
+        <form method="post" action="{% url 'account_logout' %}">
           {% csrf_token %}
           <c-button type="submit" variant="ghost" size="sm"><c-icon name="log-out" /> Sign out</c-button>
         </form>

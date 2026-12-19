@@ -1,7 +1,10 @@
 """Sign-in and tribe-scoped permissions, including gaps in the original app."""
 
+import re
+
 import pytest
 from django.contrib.auth.models import User
+from django.core import mail
 from django.test import Client
 from django.urls import reverse
 
@@ -12,21 +15,43 @@ pytestmark = pytest.mark.django_db
 
 def test_user_without_tribe_access_cannot_sign_in(client: Client) -> None:
     User.objects.create_user("outsider", password="pw")
-    response = client.post(reverse("login"), {"username": "outsider", "password": "pw"})
+    response = client.post(reverse("account_login"), {"login": "outsider", "password": "pw"})
     assert "You do not have permission to access this application" in response.text
     assert "_auth_user_id" not in client.session
 
 
 def test_member_signs_in(client: Client, reader: User) -> None:
-    response = client.post(reverse("login"), {"username": "reader", "password": "pw"})
+    response = client.post(reverse("account_login"), {"login": "reader", "password": "pw"})
     assert response.status_code == 302
     assert response["Location"] == reverse("buffalo:index")
+
+
+def test_wrong_password_points_to_support(client: Client, reader: User) -> None:
+    response = client.post(reverse("account_login"), {"login": "reader", "password": "nope"})
+    assert "Invalid username or password" in response.text
+    assert "_auth_user_id" not in client.session
+
+
+def test_password_reset(client: Client, reader: User) -> None:
+    response = client.post(reverse("account_reset_password"), {"email": reader.email})
+    assert response.status_code == 302
+    [message] = mail.outbox
+    assert message.subject == "WRTBI Buffalo Data Management - Password Reset"
+    match = re.search(r"https?://[^/]+(/\S+)", str(message.body))
+    assert match
+    # Allauth swaps the key in the link for a session-bound URL before showing the form.
+    form_url = client.get(match[1], follow=True).request["PATH_INFO"]
+    new_password = {"password1": "a-new-long-password", "password2": "a-new-long-password"}
+    response = client.post(form_url, new_password)
+    assert response.status_code == 302
+    reader.refresh_from_db()
+    assert reader.check_password("a-new-long-password")
 
 
 def test_pages_require_login(client: Client) -> None:
     response = client.get(reverse("buffalo:index"))
     assert response.status_code == 302
-    assert response["Location"] == f"{reverse('login')}?next=/"
+    assert response["Location"] == f"{reverse('account_login')}?next=/"
 
 
 def test_reader_sees_animals_but_no_entry_forms(reader_client: Client, cow: Animal) -> None:

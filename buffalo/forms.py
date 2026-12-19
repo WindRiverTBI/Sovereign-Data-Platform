@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import PurePath
 from typing import Any, ClassVar, cast
 
+from allauth.account.forms import LoginForm, ResetPasswordForm, ResetPasswordKeyForm
 from django import forms
 from django.conf import settings
-from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
@@ -94,29 +94,26 @@ class StyledFormMixin(forms.BaseForm):
                 self.fields[name].widget.attrs["aria-invalid"] = "true"
 
 
-class TribeAuthenticationForm(StyledFormMixin, AuthenticationForm):
-    error_messages = {
-        **AuthenticationForm.error_messages,
-        "invalid_login": (
-            f"Invalid username or password. Please try again or contact {settings.SUPPORT_EMAIL}."
-        ),
-        "no_tribe_access": (
-            "You do not have permission to access this application. "
-            f"Please contact {settings.SUPPORT_EMAIL}."
-        ),
-    }
+class TribeLoginForm(StyledFormMixin, LoginForm):
+    """Allauth's sign-in form, refusing users who belong to no tribe."""
 
-    def confirm_login_allowed(self, user: Any) -> None:
-        super().confirm_login_allowed(user)
-        if not TribeAccess(user).has_any_access:
-            raise ValidationError(self.error_messages["no_tribe_access"], code="no_tribe_access")
+    def clean(self) -> dict[str, Any]:
+        cleaned_data = super().clean()
+        if self.user is not None and not TribeAccess(self.user).has_any_access:
+            self.user = None
+            raise ValidationError(
+                "You do not have permission to access this application. "
+                f"Please contact {settings.SUPPORT_EMAIL}.",
+                code="no_tribe_access",
+            )
+        return cleaned_data
 
 
-class StyledPasswordResetForm(StyledFormMixin, PasswordResetForm):
+class StyledResetPasswordForm(StyledFormMixin, ResetPasswordForm):
     pass
 
 
-class StyledSetPasswordForm(StyledFormMixin, SetPasswordForm):
+class StyledResetPasswordKeyForm(StyledFormMixin, ResetPasswordKeyForm):
     pass
 
 

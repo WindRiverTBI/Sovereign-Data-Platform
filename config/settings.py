@@ -30,6 +30,12 @@ INSTALLED_APPS = [
     "django_htmx",
     "django_tailwind_cli",
     "simple_history",
+
+    'allauth',
+    'allauth.account',
+    'allauth.socialaccount',
+    'allauth.socialaccount.providers.google',
+
     "buffalo",
 ]
 
@@ -44,6 +50,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -73,9 +80,22 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
-LOGIN_URL = "login"
+AUTHENTICATION_BACKENDS = [
+        'allauth.account.auth_backends.AuthenticationBackend',
+        ]
+LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "buffalo:index"
-LOGOUT_REDIRECT_URL = "login"
+LOGOUT_REDIRECT_URL = "account_login"
+ACCOUNT_ADAPTER = "buffalo.adapters.AccountAdapter"
+ACCOUNT_FORMS = {
+    "login": "buffalo.forms.TribeLoginForm",
+    "reset_password": "buffalo.forms.StyledResetPasswordForm",
+    "reset_password_from_key": "buffalo.forms.StyledResetPasswordKeyForm",
+}
+# Keep sessions for SESSION_COOKIE_AGE, as Django's login did, with no "remember me" box.
+ACCOUNT_SESSION_REMEMBER = True
+# The email subject templates already name the application.
+ACCOUNT_EMAIL_SUBJECT_PREFIX = ""
 # Reset links expire after 24 hours, matching the original application.
 PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
 
