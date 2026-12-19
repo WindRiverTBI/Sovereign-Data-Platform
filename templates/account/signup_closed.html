@@ -1,0 +1,10 @@
+{% extends "account/auth_base.html" %}
+{% block title %}No account{% endblock %}
+{% block heading %}No account for that address{% endblock %}
+{% block card %}
+<p class="text-sm text-muted-foreground">
+  There is no account for that Google address, and new accounts can only be created for approved
+  email domains. Please contact {{ support_email }} to be added.
+</p>
+<a href="{% url 'account_login' %}" class="text-center text-sm text-primary hover:underline">Back to sign in</a>
+{% endblock %}

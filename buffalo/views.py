@@ -18,6 +18,7 @@ from functools import wraps
 from typing import Any, Concatenate, cast
 
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.gis.geos import Point
 from django.core.exceptions import PermissionDenied
@@ -33,7 +34,7 @@ from django.http import (
     QueryDict,
     StreamingHttpResponse,
 )
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from django_htmx.http import trigger_client_event
@@ -54,6 +55,7 @@ from buffalo.forms import (
     SampleEditForm,
     SampleForm,
     SampleTypeForm,
+    TribeAccessRequestForm,
 )
 from buffalo.models import (
     Animal,
@@ -63,6 +65,7 @@ from buffalo.models import (
     Sample,
     Tracked,
     Tribe,
+    TribeAccessRequest,
 )
 from buffalo.permissions import TribeAccess
 
@@ -88,6 +91,8 @@ def member_required[**P, R: HttpResponseBase](
         if not request.user.is_authenticated:
             return cast("R", redirect_to_login(request.get_full_path()))
         if not access_for(request).has_any_access:
+            if request.method == "GET" and "HX-Request" not in request.headers:
+                return cast("R", redirect("buffalo:request_access"))
             raise PermissionDenied("You do not have access to any tribe's records.")
         return view(request, *args, **kwargs)
 
@@ -95,7 +100,7 @@ def member_required[**P, R: HttpResponseBase](
 
 
 def _user(request: HttpRequest) -> AbstractBaseUser:
-    # Only reachable behind @member_required, so the user is always signed in.
+    # Only reachable behind @member_required or @login_required, so the user is signed in.
     if not isinstance(request.user, AbstractBaseUser):
         raise PermissionDenied
     return request.user
@@ -133,6 +138,22 @@ def index(request: HttpRequest) -> HttpResponse:
     if access.can_edit_any:
         context.update(_entry_context("intake", AnimalIntakeForm(access=access)))
     return render(request, "buffalo/index.html", context)
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def request_access(request: HttpRequest) -> HttpResponse:
+    """Where a signed-in user without tribe access asks for it."""
+    if access_for(request).has_any_access:
+        return redirect("buffalo:index")
+    user = _user(request)
+    form = TribeAccessRequestForm(request.POST or None, user=user)
+    if request.method == "POST" and form.is_valid():
+        TribeAccessRequest.objects.create(user=user, tribe=form.cleaned_data["tribe"])
+        return redirect("buffalo:request_access")
+    requests = TribeAccessRequest.objects.filter(user=user).select_related("tribe")
+    context = {"form": form, "requests": requests.order_by("requested_at")}
+    return render(request, "buffalo/request_access.html", context)
 
 
 # ── Entry forms (Intake / Condition Report / Add Sample tabs) ─────────────────

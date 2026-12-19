@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import PurePath
 from typing import Any, ClassVar, cast
 
-from allauth.account.forms import LoginForm, ResetPasswordForm, ResetPasswordKeyForm
 from django import forms
 from django.conf import settings
 from django.contrib.gis.geos import Point
@@ -94,27 +93,17 @@ class StyledFormMixin(forms.BaseForm):
                 self.fields[name].widget.attrs["aria-invalid"] = "true"
 
 
-class TribeLoginForm(StyledFormMixin, LoginForm):
-    """Allauth's sign-in form, refusing users who belong to no tribe."""
+class TribeAccessRequestForm(StyledFormMixin, forms.Form):
+    """Asks an administrator for access to one tribe's records."""
 
-    def clean(self) -> dict[str, Any]:
-        cleaned_data = super().clean()
-        if self.user is not None and not TribeAccess(self.user).has_any_access:
-            self.user = None
-            raise ValidationError(
-                "You do not have permission to access this application. "
-                f"Please contact {settings.SUPPORT_EMAIL}.",
-                code="no_tribe_access",
-            )
-        return cleaned_data
+    tribe = forms.ModelChoiceField(queryset=Tribe.objects.none(), empty_label="Choose a tribe")
 
-
-class StyledResetPasswordForm(StyledFormMixin, ResetPasswordForm):
-    pass
-
-
-class StyledResetPasswordKeyForm(StyledFormMixin, ResetPasswordKeyForm):
-    pass
+    def __init__(self, *args: Any, user: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        field = cast("forms.ModelChoiceField", self.fields["tribe"])
+        field.queryset = Tribe.objects.exclude(access_requests__user=user).exclude(
+            memberships__user=user
+        )
 
 
 class PointFieldsMixin(forms.Form):

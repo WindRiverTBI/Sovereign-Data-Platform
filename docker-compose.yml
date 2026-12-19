@@ -39,6 +39,10 @@ services:
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,0.0.0.0
       DATABASE_URL: postgis://buffalo:buffalo@db:5432/buffalo
       EMAIL_URL: smtp://mailpit:1025
+      # Adds a "Sign in with Dummy" button that signs in as any email you type,
+      # so Google isn't needed locally. Set GOOGLE_CLIENT_ID/SECRET to test Google.
+      DJANGO_FAKE_SOCIAL_LOGIN: "true"
+      SIGNUP_EMAIL_DOMAINS: example.org
     volumes:
       - .:/app
       - media:/app/media

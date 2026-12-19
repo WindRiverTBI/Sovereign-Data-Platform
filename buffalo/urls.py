@@ -6,6 +6,7 @@ app_name = "buffalo"
 
 urlpatterns = [
     path("", views.index, name="index"),
+    path("request-access/", views.request_access, name="request_access"),
     path("entry/intake/", views.entry_intake, name="entry_intake"),
     path("entry/condition/", views.entry_condition, name="entry_condition"),
     path("entry/sample/", views.entry_sample, name="entry_sample"),

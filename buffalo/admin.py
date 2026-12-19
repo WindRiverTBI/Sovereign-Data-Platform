@@ -1,11 +1,12 @@
 from typing import Any, ClassVar
 
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from django.contrib.gis.admin import GISModelAdmin
-from django.db.models import Model
+from django.db.models import Model, QuerySet
 from django.http import HttpRequest
+from django.utils import timezone
 from simple_history.admin import SimpleHistoryAdmin
 
 from buffalo.models import (
@@ -19,6 +20,7 @@ from buffalo.models import (
     SampleType,
     Tracked,
     Tribe,
+    TribeAccessRequest,
     TribeMembership,
 )
 
@@ -39,6 +41,51 @@ admin.site.unregister(User)
 class BuffaloUserAdmin(UserAdmin):
     inlines: ClassVar = [TribeMembershipInline]
     list_display = ("username", "email", "first_name", "last_name", "is_active", "is_staff")
+
+
+@admin.register(TribeAccessRequest)
+class TribeAccessRequestAdmin(admin.ModelAdmin):
+    list_display = ("user", "user_email", "tribe", "status", "requested_at", "decided_by")
+    list_filter = ("status", "tribe")
+    search_fields = ("user__username", "user__email", "user__first_name", "user__last_name")
+    readonly_fields = ("user", "tribe", "requested_at", "status", "decided_at", "decided_by")
+    actions = ("approve", "decline")
+
+    @admin.display(description="email", ordering="user__email")
+    def user_email(self, obj: TribeAccessRequest) -> str:
+        return obj.user.email
+
+    def has_add_permission(self, request: HttpRequest) -> bool:
+        return False
+
+    @admin.action(description="Approve selected requests (grants read access)")
+    def approve(self, request: HttpRequest, queryset: QuerySet[TribeAccessRequest]) -> None:
+        approved = 0
+        for access_request in queryset.exclude(status=TribeAccessRequest.Status.APPROVED):
+            TribeMembership.objects.get_or_create(
+                user=access_request.user, tribe=access_request.tribe
+            )
+            self._decide(request, access_request, TribeAccessRequest.Status.APPROVED)
+            approved += 1
+        self.message_user(request, f"Approved {approved} request(s).", messages.SUCCESS)
+
+    @admin.action(description="Decline selected requests")
+    def decline(self, request: HttpRequest, queryset: QuerySet[TribeAccessRequest]) -> None:
+        # Declining leaves any membership an admin has already granted in place.
+        pending = queryset.filter(status=TribeAccessRequest.Status.PENDING)
+        declined = 0
+        for access_request in pending:
+            self._decide(request, access_request, TribeAccessRequest.Status.DECLINED)
+            declined += 1
+        self.message_user(request, f"Declined {declined} request(s).", messages.SUCCESS)
+
+    def _decide(
+        self, request: HttpRequest, access_request: TribeAccessRequest, status: str
+    ) -> None:
+        access_request.status = status
+        access_request.decided_at = timezone.now()
+        access_request.decided_by = request.user  # type: ignore[assignment]
+        access_request.save(update_fields=["status", "decided_at", "decided_by"])
 
 
 # ── Lookups ───────────────────────────────────────────────────────────────────

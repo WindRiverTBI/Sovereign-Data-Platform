@@ -1,0 +1,7 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Sign-in cancelled{% endblock %}
+{% block heading %}Sign-in cancelled{% endblock %}
+{% block card %}
+<p class="text-sm text-muted-foreground">You cancelled signing in.</p>
+<a href="{% url 'account_login' %}"><c-button class="w-full">Back to sign in</c-button></a>
+{% endblock %}

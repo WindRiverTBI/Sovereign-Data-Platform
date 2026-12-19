@@ -1,20 +1,23 @@
-"""Allauth hooks for this application."""
-
-from typing import Any
+"""Allauth hooks: Google-only sign-in, with sign-up limited to allowed email domains."""
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from allauth.socialaccount.models import SocialLogin
 from django.conf import settings
+from django.http import HttpRequest
 
 
 class AccountAdapter(DefaultAccountAdapter):
-    error_messages = {
-        **DefaultAccountAdapter.error_messages,
-        "username_password_mismatch": (
-            f"Invalid username or password. Please try again or contact {settings.SUPPORT_EMAIL}."
-        ),
-    }
+    def is_open_for_signup(self, request: HttpRequest) -> bool:
+        # No local (username and password) registration.
+        return False
 
-    def send_mail(self, template_prefix: str, email: str, context: dict[str, Any]) -> None:
-        # The password reset email points people at support.
-        context.setdefault("support_email", settings.SUPPORT_EMAIL)
-        super().send_mail(template_prefix, email, context)
+
+class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    def is_open_for_signup(self, request: HttpRequest, sociallogin: SocialLogin) -> bool:
+        """A first sign-in creates an account only for a verified, allowed address."""
+        allowed = set(settings.SIGNUP_EMAIL_DOMAINS)
+        return any(
+            address.verified and address.email.rpartition("@")[2].lower() in allowed
+            for address in sociallogin.email_addresses
+        )
