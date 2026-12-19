@@ -1,0 +1,7 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Sign-in failed{% endblock %}
+{% block heading %}Sign-in failed{% endblock %}
+{% block card %}
+<p class="text-sm text-muted-foreground">Something went wrong while signing you in. Please try again.</p>
+<a href="{% url 'account_login' %}"><c-button class="w-full">Back to sign in</c-button></a>
+{% endblock %}

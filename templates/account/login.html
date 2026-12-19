@@ -1,0 +1,18 @@
+{% extends "account/auth_base.html" %}
+{% load socialaccount %}
+{% block title %}Sign in{% endblock %}
+{% block heading %}Sign in{% endblock %}
+{% block card %}
+{% get_providers as socialaccount_providers %}
+{% for provider in socialaccount_providers %}
+  <form method="post" action="{% provider_login_url provider process='login' %}">
+    {% csrf_token %}
+    {{ redirect_field }}
+    <c-button type="submit" variant="{% if provider.id == 'google' %}default{% else %}outline{% endif %}" class="w-full">
+      Sign in with {{ provider.name }}{% if provider.id == "dummy" %} (development){% endif %}
+    </c-button>
+  </form>
+{% empty %}
+  <p class="text-sm text-destructive">Google sign-in is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</p>
+{% endfor %}
+{% endblock %}

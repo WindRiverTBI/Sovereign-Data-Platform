@@ -1,0 +1,34 @@
+{% extends "account/auth_base.html" %}
+{% block title %}Request access{% endblock %}
+{% block heading %}Request access{% endblock %}
+{% block card %}
+<p class="text-sm text-muted-foreground">
+  Signed in as {{ user.email|default:user.get_username }}. Choose the tribe whose records you work with;
+  an administrator will review your request.
+</p>
+{% if requests %}
+  <ul class="grid gap-2">
+    {% for access_request in requests %}
+      <li class="flex items-center justify-between gap-2 text-sm">
+        <span>{{ access_request.tribe }}</span>
+        <c-badge variant="{% if access_request.status == 'declined' %}destructive{% else %}secondary{% endif %}">
+          {% if access_request.status == 'pending' %}Waiting for approval{% else %}{{ access_request.get_status_display }}{% endif %}
+        </c-badge>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+{% if form.fields.tribe.queryset.exists %}
+  <form method="post" class="grid gap-4" novalidate>
+    {% csrf_token %}
+    {% include "forms/non_field_errors.html" %}
+    {% include "forms/field.html" with field=form.tribe %}
+    <c-button type="submit" class="w-full">Request access</c-button>
+  </form>
+{% endif %}
+<p class="text-xs text-muted-foreground">Questions? Contact {{ support_email }}.</p>
+<form method="post" action="{% url 'account_logout' %}">
+  {% csrf_token %}
+  <c-button type="submit" variant="ghost" size="sm" class="w-full">Sign out</c-button>
+</form>
+{% endblock %}

@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "django>=6.1,<6.2",
+    "django-allauth[socialaccount]>=65.23.2",
     "django-cotton>=2.8.0",
     "django-environ>=0.14.0",
     "django-htmx>=1.29.0",

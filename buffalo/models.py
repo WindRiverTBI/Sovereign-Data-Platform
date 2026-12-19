@@ -136,6 +136,42 @@ class TribeMembership(models.Model):
         return f"{self.user} → {self.tribe}"
 
 
+class TribeAccessRequest(models.Model):
+    """A signed-in user asking for access to a tribe's records.
+
+    Approving one in the admin creates a read-only `TribeMembership`; edit and
+    export rights are still granted on the membership itself.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        DECLINED = "declined", "Declined"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="tribe_access_requests"
+    )
+    tribe = models.ForeignKey(Tribe, on_delete=models.CASCADE, related_name="access_requests")
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "tribe"], name="unique_tribe_access_request")
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} → {self.tribe} ({self.Status(self.status).label})"
+
+
 # ── Records ───────────────────────────────────────────────────────────────────
 
 
@@ -276,7 +312,7 @@ class ObservationPoint(models.Model):
     """An optional GPS fix for where an observation was made."""
 
     point = models.PointField(
-        srid=4326, # 4326 references WGS 84; decimal degrees
+        srid=4326,  # 4326 references WGS 84; decimal degrees
         null=True,
         blank=True,
         help_text="Where the animal was observed or sampled.",

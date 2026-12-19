@@ -7,7 +7,6 @@ from typing import Any, ClassVar, cast
 
 from django import forms
 from django.conf import settings
-from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
@@ -94,30 +93,17 @@ class StyledFormMixin(forms.BaseForm):
                 self.fields[name].widget.attrs["aria-invalid"] = "true"
 
 
-class TribeAuthenticationForm(StyledFormMixin, AuthenticationForm):
-    error_messages = {
-        **AuthenticationForm.error_messages,
-        "invalid_login": (
-            f"Invalid username or password. Please try again or contact {settings.SUPPORT_EMAIL}."
-        ),
-        "no_tribe_access": (
-            "You do not have permission to access this application. "
-            f"Please contact {settings.SUPPORT_EMAIL}."
-        ),
-    }
+class TribeAccessRequestForm(StyledFormMixin, forms.Form):
+    """Asks an administrator for access to one tribe's records."""
 
-    def confirm_login_allowed(self, user: Any) -> None:
-        super().confirm_login_allowed(user)
-        if not TribeAccess(user).has_any_access:
-            raise ValidationError(self.error_messages["no_tribe_access"], code="no_tribe_access")
+    tribe = forms.ModelChoiceField(queryset=Tribe.objects.none(), empty_label="Choose a tribe")
 
-
-class StyledPasswordResetForm(StyledFormMixin, PasswordResetForm):
-    pass
-
-
-class StyledSetPasswordForm(StyledFormMixin, SetPasswordForm):
-    pass
+    def __init__(self, *args: Any, user: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        field = cast("forms.ModelChoiceField", self.fields["tribe"])
+        field.queryset = Tribe.objects.exclude(access_requests__user=user).exclude(
+            memberships__user=user
+        )
 
 
 class PointFieldsMixin(forms.Form):

@@ -30,8 +30,19 @@ INSTALLED_APPS = [
     "django_htmx",
     "django_tailwind_cli",
     "simple_history",
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     "buffalo",
 ]
+
+# Local development only: a "Dummy" sign-in button that asks for an email and
+# signs you in as that account, standing in for Google. Never enable it on a
+# real deployment: it lets anyone sign in as any user.
+FAKE_SOCIAL_LOGIN: bool = DEBUG and env.bool("DJANGO_FAKE_SOCIAL_LOGIN", default=False)
+if FAKE_SOCIAL_LOGIN:
+    INSTALLED_APPS.append("allauth.socialaccount.providers.dummy")
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -44,6 +55,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     "simple_history.middleware.HistoryRequestMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -59,6 +71,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "buffalo.context_processors.support",
             ],
         },
     },
@@ -73,11 +86,33 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
-LOGIN_URL = "login"
+AUTHENTICATION_BACKENDS = [
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+LOGIN_URL = "account_login"
 LOGIN_REDIRECT_URL = "buffalo:index"
-LOGOUT_REDIRECT_URL = "login"
-# Reset links expire after 24 hours, matching the original application.
-PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+LOGOUT_REDIRECT_URL = "account_login"
+
+# Sign-in is through Google only: no passwords, no self-service registration.
+# A first Google sign-in creates an account only for a verified address on one
+# of SIGNUP_EMAIL_DOMAINS; existing users are matched to Google by email.
+SOCIALACCOUNT_ONLY = True
+ACCOUNT_EMAIL_VERIFICATION = "none"  # required by SOCIALACCOUNT_ONLY; Google verifies
+ACCOUNT_ADAPTER = "buffalo.adapters.AccountAdapter"
+SOCIALACCOUNT_ADAPTER = "buffalo.adapters.SocialAccountAdapter"
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+SIGNUP_EMAIL_DOMAINS: list[str] = [
+    domain.lower() for domain in env.list("SIGNUP_EMAIL_DOMAINS", default=[])
+]
+SOCIALACCOUNT_PROVIDERS: dict[str, dict] = {
+    "google": {"SCOPE": ["profile", "email"], "AUTH_PARAMS": {"prompt": "select_account"}},
+}
+if GOOGLE_CLIENT_ID := env.str("GOOGLE_CLIENT_ID", default=""):
+    SOCIALACCOUNT_PROVIDERS["google"]["APP"] = {
+        "client_id": GOOGLE_CLIENT_ID,
+        "secret": env.str("GOOGLE_CLIENT_SECRET"),
+    }
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = env.str("DJANGO_TIME_ZONE", default="America/Denver")
